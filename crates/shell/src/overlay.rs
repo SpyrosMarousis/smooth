@@ -134,6 +134,8 @@ pub struct Overlay {
     pub ctx: Ctx,
     pub show: isize,
     pub input: isize,
+    /// Shows the desktop when clicked.
+    pub corner: isize,
     gfx: Rc<Gfx>,
     _target: DesktopWindowTarget,
     /// The islands, and what opens above them.
@@ -177,12 +179,17 @@ pub struct Overlay {
 impl Overlay {
     pub fn new(gfx: &Rc<Gfx>, st: &State, m: &Monitor) -> Result<Overlay> {
         let (show, input) = win::pair(m.x, m.y, m.w, m.h)?;
-        Self::inside(gfx, st, m, show, input).inspect_err(|_| {
+        let corner = win::corner(m.x + m.w, m.y + m.h, m.scale).inspect_err(|_| {
+            win::destroy(input);
+            win::destroy(show);
+        })?;
+        Self::inside(gfx, st, m, show, input, corner).inspect_err(|_| {
+            win::destroy(corner);
             win::destroy(input);
             win::destroy(show);
         })
     }
-    fn inside(gfx: &Rc<Gfx>, st: &State, m: &Monitor, show: isize, input: isize) -> Result<Overlay> {
+    fn inside(gfx: &Rc<Gfx>, st: &State, m: &Monitor, show: isize, input: isize, corner: isize) -> Result<Overlay> {
         let scale = m.scale * st.cfg.general.size.factor();
         let c = &gfx.compositor;
         // Not the topmost layer: live pictures of windows go above it.
@@ -201,6 +208,7 @@ impl Overlay {
             scale,
             show,
             input,
+            corner,
             gfx: gfx.clone(),
             _target: target,
             bars,
@@ -707,6 +715,7 @@ impl Overlay {
     /// Leave the edge to what is full screen: neither the pointer nor clicks end up with us there.
     pub fn keep_off(&mut self, st: &State, on: bool) {
         if std::mem::replace(&mut self.kept_off, on) != on {
+            win::visible(self.corner, !on);
             self.mask(st);
         }
     }
@@ -797,6 +806,7 @@ impl Overlay {
     /// For games: not even the thread at the edge stays.
     pub fn vanish(&self, gone: bool) {
         win::visible(self.input, !gone);
+        win::visible(self.corner, !gone && !self.kept_off);
     }
 
     /// Finish what was scheduled. Returns when to look again.
@@ -845,6 +855,9 @@ impl Overlay {
         next
     }
     pub fn raise(&self) {
+        if !self.kept_off {
+            win::raise(self.corner);
+        }
         if self.side != Side::Gone {
             win::raise(self.show);
             win::raise(self.input);
@@ -862,6 +875,7 @@ impl Drop for Overlay {
         crate::drop::refuse(self.input);
         win::destroy(self.input);
         win::destroy(self.show);
+        win::destroy(self.corner);
     }
 }
 

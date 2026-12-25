@@ -69,6 +69,7 @@ impl App {
                 }
             }
             Ev::Press(h, b, x, y) => self.press(h, b, x, y),
+            Ev::Release(h, Button::Left, ..) if self.screens.iter().any(|s| s.corner == h) => wins::toggle_desktop(),
             Ev::Release(h, b, x, y) => self.release(h, b, x, y),
             // Letting go ourselves also reports this, perhaps after the next press.
             Ev::Lost if !win::captured() => self.let_go(),
