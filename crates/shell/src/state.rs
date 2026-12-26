@@ -372,6 +372,8 @@ pub struct State {
 
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
+    /// The share of memory in use, over time.
+    pub mem: VecDeque<f32>,
     pub traffic: VecDeque<(f32, f32)>,
     pub top: Vec<os::stats::Process>,
 
@@ -461,6 +463,7 @@ impl State {
             in_use: Default::default(),
             stats: Default::default(),
             cpu: Default::default(),
+            mem: Default::default(),
             traffic: Default::default(),
             top: vec![],
             notes: vec![],

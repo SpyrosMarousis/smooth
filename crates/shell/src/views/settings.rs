@@ -253,10 +253,16 @@ fn rows(l: &mut List, p: Page) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
-            if cfg.bar.order.contains(&Island::Memory) {
+            if cfg.bar.order.contains(&Island::Memory) && cfg.bar.order.contains(&Island::Cpu) {
+                l.toggle(tr("Combine memory and processor"), tr("One island with one graph for both"), cfg.bar.merge_stats, |c| c.bar.merge_stats ^= true);
+            }
+            if cfg.bar.merged() {
+                l.toggle(tr("Small combined island"), tr("Without the graph"), cfg.bar.small_stats, |c| c.bar.small_stats ^= true);
+            }
+            if cfg.bar.order.contains(&Island::Memory) && !cfg.bar.merged() {
                 l.toggle(tr("Small memory island"), tr("Only the icon and the percentage"), cfg.bar.small_memory, |c| c.bar.small_memory ^= true);
             }
-            if cfg.bar.order.contains(&Island::Cpu) {
+            if cfg.bar.order.contains(&Island::Cpu) && !cfg.bar.merged() {
                 l.toggle(tr("Small processor island"), tr("Without the graph"), cfg.bar.small_cpu, |c| c.bar.small_cpu ^= true);
             }
             if cfg.bar.order.contains(&Island::Disk) {
