@@ -415,6 +415,11 @@ fn rows(l: &mut List, p: Page) {
                 tr("A click always shows everything"),
                 picks!(cfg.ai.detail, ai.detail; tr("Only rings") => Detail::Rings, tr("Numbers") => Detail::Numbers, tr("Names too") => Detail::Names),
             );
+            l.pick(
+                tr("Claude logo in the ring"),
+                tr("In place of the number, which shows when pointed at"),
+                picks!(cfg.ai.claude_logo, ai.claude_logo; tr("Off") => Logo::Off, tr("White") => Logo::White, tr("Orange") => Logo::Orange),
+            );
             l.pick(tr("Numbers and rings show"), "", picks!(cfg.ai.count, ai.count; tr("What is left") => Count::Left, tr("What is used") => Count::Used));
             l.pick(tr("Which limit"), "", picks!(cfg.ai.number, ai.number; tr("The most used") => Number::Fullest, tr("Session") => Number::Session, tr("Week") => Number::Week));
             let on = cfg.bar.order.contains(&Island::Ai);

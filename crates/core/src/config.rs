@@ -298,6 +298,8 @@ pub struct Ai {
     pub number: Number,
     pub count: Count,
     pub detail: Detail,
+    /// Claude's ring carries its mark instead of a number.
+    pub claude_logo: Logo,
     pub warn: bool,
     /// By account. For the others see `usage::seats`.
     pub accounts: BTreeMap<String, Seat>,
@@ -397,9 +399,16 @@ impl Default for Feeds {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Logo {
+    Off,
+    White,
+    Orange,
+}
+
 impl Default for Ai {
     fn default() -> Self {
-        Self { t3: true, codex: true, sources: vec![], number: Number::Fullest, count: Count::Left, detail: Detail::Rings, warn: true, accounts: BTreeMap::new() }
+        Self { t3: true, codex: true, sources: vec![], number: Number::Fullest, count: Count::Left, detail: Detail::Rings, claude_logo: Logo::Off, warn: true, accounts: BTreeMap::new() }
     }
 }
 impl Ai {
