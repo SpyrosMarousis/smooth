@@ -371,6 +371,8 @@ pub struct State {
     pub in_use: os::privacy::InUse,
 
     pub stats: os::stats::Stats,
+    /// The screen on which the pointer is on the wave of the music pill.
+    pub wave_pointed: Option<isize>,
     pub cpu: VecDeque<f32>,
     /// The share of memory in use, over time.
     pub mem: VecDeque<f32>,
@@ -462,6 +464,7 @@ impl State {
             plans: vec![],
             in_use: Default::default(),
             stats: Default::default(),
+            wave_pointed: None,
             cpu: Default::default(),
             mem: Default::default(),
             traffic: Default::default(),

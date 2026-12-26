@@ -252,10 +252,24 @@ impl<'a> Painter<'a> {
     }
     /// Skip to the next: a solid triangle and a bar, both with soft corners, around `x`, `y`.
     pub fn skip(&self, x: f32, y: f32, col: Color) {
+        self.pointing_right(x - 1.0, y, col);
+        self.fill(rect(x + 3.5, y - 6.0, 2.5, 12.0), 1.25, col);
+    }
+    /// Play: the same triangle on its own.
+    pub fn play(&self, x: f32, y: f32, col: Color) {
+        self.pointing_right(x + 0.5, y, col);
+    }
+    /// Pause: two bars.
+    pub fn pause(&self, x: f32, y: f32, col: Color) {
+        for left in [x - 5.0, x + 1.5] {
+            self.fill(rect(left, y - 6.0, 3.5, 12.0), 1.5, col);
+        }
+    }
+    fn pointing_right(&self, x: f32, y: f32, col: Color) {
         let g = self.path(|s| unsafe {
-            s.BeginFigure(v2(x - 4.5, y - 4.5), D2D1_FIGURE_BEGIN_FILLED);
-            s.AddLine(v2(x + 2.5, y));
-            s.AddLine(v2(x - 4.5, y + 4.5));
+            s.BeginFigure(v2(x - 3.5, y - 4.5), D2D1_FIGURE_BEGIN_FILLED);
+            s.AddLine(v2(x + 3.5, y));
+            s.AddLine(v2(x - 3.5, y + 4.5));
             s.EndFigure(D2D1_FIGURE_END_CLOSED);
         });
         if let (Some(g), Some(b)) = (g, self.brush(col)) {
@@ -265,7 +279,6 @@ impl<'a> Painter<'a> {
                 self.dc.DrawGeometry(&g, &b, 2.5, &self.gfx.shared.round);
             }
         }
-        self.fill(rect(x + 3.5, y - 6.0, 2.5, 12.0), 1.25, col);
     }
     fn path(&self, build: impl FnOnce(&ID2D1GeometrySink)) -> Option<ID2D1PathGeometry1> {
         unsafe {

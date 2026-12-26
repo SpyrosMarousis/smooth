@@ -1,11 +1,11 @@
 //! The bar: the islands and the pill at rest.
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::Shared;
+use smooth_compose::painter::{Bitmap, Shared};
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, DiskShows, Island};
+use smooth_core::config::{Ai, Count, Detail, DiskShows, Island, Logo};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, tr, weekday_short};
@@ -76,7 +76,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
-        s.tip = (i == Island::Ai && st.cfg.ai.detail == Detail::Rings).then(|| s.detail.clone());
+        s.tip = (i == Island::Ai && (st.cfg.ai.detail == Detail::Rings || st.cfg.ai.claude_logo != Logo::Off)).then(|| s.detail.clone());
     }
     island(&mut Flow { ui: Some(ui), sh, c, x: 0.0, h }, st, ctx, i);
 }
@@ -232,6 +232,19 @@ fn both(f: &mut Flow, st: &State) {
             }
         });
     }
+}
+
+/// Claude's mark in the colour asked for. The file is 96×96, premultiplied BGRA, in orange.
+fn claude_mark(logo: Logo) -> std::rc::Rc<Bitmap> {
+    thread_local! {
+        static MARKS: [std::rc::Rc<Bitmap>; 2] = {
+            let orange = include_bytes!("../claude.bgra");
+            // White has the same shape: only how much of each pixel is covered counts.
+            let white = orange.as_chunks::<4>().0.iter().flat_map(|p| [244, 240, 240].map(|v: u32| (v * p[3] as u32 / 255) as u8).into_iter().chain([p[3]])).collect();
+            [Bitmap::new(96, 96, white), Bitmap::new(96, 96, orange.to_vec())]
+        };
+    }
+    MARKS.with(|m| m[usize::from(logo == Logo::Orange)].clone())
 }
 
 pub fn sky_glyph(s: Sky, day: bool) -> &'static str {
@@ -424,7 +437,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Ai => {
             let mut any = false;
             let cfg = &st.cfg.ai;
-            if cfg.detail == Detail::Rings && on_bar(st).next().is_some() {
+            let logo = cfg.claude_logo != Logo::Off && on_bar(st).any(|(p, _)| p.maker == "Claude");
+            if cfg.detail == Detail::Rings && !logo && on_bar(st).next().is_some() {
                 // One small thing, quiet until a limit is nearly used up. The rest is a click away.
                 f.x = (f.h - 24.0) / 2.0;
                 f.add(24.0, |ui, r| {
@@ -441,7 +455,18 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let shown = cfg.shown(v);
                 f.gap(if any { 12.0 } else { 0.0 });
                 any = true;
+                if logo && p.maker == "Claude" {
+                    f.add(30.0, |ui, r| {
+                        ui.p.ring(r.cx(), r.cy(), 14.0, 2.6, shown, load_color(&c, v), load_track(&c, v));
+                        ui.p.image_fit(&claude_mark(cfg.claude_logo), r.center(17.0, 17.0), 1.0);
+                    });
+                    continue;
+                }
                 f.add(20.0, |ui, r| ui.p.ring(r.cx(), r.cy(), 8.5, 3.0, shown, load_color(&c, v), load_track(&c, v)));
+                // Beside the logo, others keep to their rings if that is what was asked for.
+                if cfg.detail == Detail::Rings {
+                    continue;
+                }
                 f.gap(7.0);
                 if cfg.detail == Detail::Names {
                     f.text(&p.name, 12.5, 400, c.dim);
@@ -664,7 +689,20 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(14.0);
-            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+            // The wave is a button: it shows what a click does when pointed at, and stays one while paused.
+            f.add(26.0, |ui, r| {
+                let q = r.center(30.0, 30.0);
+                let pointed = st.wave_pointed == Some(ui.ctx.monitor);
+                if !t.playing {
+                    ui.p.play(q.cx(), q.cy(), c.text);
+                } else if pointed {
+                    ui.p.pause(q.cx(), q.cy(), c.text);
+                } else {
+                    ui.out.wave = Some((r.center(26.0, 20.0), music_color(st)));
+                }
+                let label = if t.playing { tr("Pause") } else { tr("Play") };
+                ui.spot(q, label, q.h / 2.0, Act::Media(smooth_platform::media::Cmd::Toggle));
+            });
             f.gap(8.0);
             f.add(30.0, |ui, r| {
                 let r = r.center(30.0, 30.0);
