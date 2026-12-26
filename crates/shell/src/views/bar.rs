@@ -612,7 +612,9 @@ fn pill(f: &mut Flow, st: &State) {
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
             f.gap(8.0);
             f.add(30.0, |ui, r| {
-                ui.icon_button(r.center(30.0, 30.0), g::NEXT, tr("Next"), Act::Media(smooth_platform::media::Cmd::Next));
+                let r = r.center(30.0, 30.0);
+                ui.p.icon(g::NEXT, r, 16.0, c.text);
+                ui.spot(r, tr("Next"), r.h / 2.0, Act::Media(smooth_platform::media::Cmd::Next));
             });
             f.gap(10.0);
         }
