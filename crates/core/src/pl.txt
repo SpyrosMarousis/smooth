@@ -253,6 +253,7 @@ Relaxed = Wolny
 Snappy = Szybki
 Scroll long titles = Przewijaj długie tytuły
 Colour from the album cover = Kolor z okładki albumu
+Glow at the edge of the screen = Poświata przy krawędzi ekranu
 Animation effects are switched off in Windows, so everything appears at once here too. = Efekty animacji są wyłączone w Windows, więc tu też wszystko pojawia się od razu.
 Place on the screen = Miejsce na ekranie
 Bottom = Dół
