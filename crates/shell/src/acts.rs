@@ -55,6 +55,10 @@ impl App {
             }
             Act::Close => self.close(true),
 
+            // From the bar only: the keys for apps have nothing to choose with, so they go through the windows.
+            Act::App(id) if self.st.cfg.bar.click_shows_windows && matches!(at.slot, Slot::Bar(_)) && self.windows_of(&id, at.monitor).len() > 1 => {
+                self.open(What::Windows(id), Some(at.monitor), Some(at.from))
+            }
             Act::App(id) => self.app(&id, at.monitor),
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
             Act::Launch(id) => self.launch(id, false),

@@ -903,6 +903,10 @@ impl App {
             }
             Msg::Stats(s, top) => {
                 st.cpu.push_back(s.cpu);
+                st.mem.push_back(if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 });
+                while st.mem.len() > 60 {
+                    st.mem.pop_front();
+                }
                 st.traffic.push_back((s.down as f32, s.up as f32));
                 while st.cpu.len() > 60 {
                     st.cpu.pop_front();
@@ -1473,6 +1477,8 @@ impl App {
             None => self.here(),
         });
         let island = match &what {
+            // Sharing an island, the processor has its panel come from the memory's.
+            What::Widget(Island::Cpu) if self.st.cfg.bar.merged() => Island::Memory,
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
             What::Start if self.st.cfg.bar.floating_panels => Island::Apps,

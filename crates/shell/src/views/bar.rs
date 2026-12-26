@@ -127,6 +127,8 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
             Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
         }),
+        // Two buttons in one, made where it is drawn.
+        Island::Memory if st.cfg.bar.merged() => None,
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
         Island::Disk => w("Disks"),
@@ -183,6 +185,53 @@ fn gauge(f: &mut Flow, v: f32, glyph: char) {
         ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, v, load_color(&c, v), c.track);
         ui.p.icon(glyph, r, 10.0, c.dim);
     });
+}
+
+/// Memory and processor side by side, and both of them over time in one graph.
+fn both(f: &mut Flow, st: &State) {
+    let c = f.c;
+    let s = &st.stats;
+    let mem = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
+    let violet = smooth_core::color::rgb(0xb785ff);
+    // Each in its own colour until it is high, then in the colour that warns.
+    let tint = |v: f32, own: Color| if v > 0.8 { load_color(&c, v) } else { own };
+    let (mem_color, cpu_color) = (tint(mem, violet), tint(s.cpu, c.accent));
+    let reading = |f: &mut Flow, v: f32, glyph: char, size: f32, col: Color| {
+        f.add(30.0, |ui, r| {
+            ui.p.ring(r.cx(), r.cy(), 14.0, 2.6, v, col, ui.c.track);
+            ui.p.icon(glyph, r, size, ui.c.text);
+        });
+        f.gap(6.0);
+        f.sized(&percent(v), "88%", 13.0, 600, c.text);
+    };
+    let button = |f: &mut Flow, i: Island, name: &'static str, v: f32, extra: f32| {
+        // It goes under what is drawn, so its room is measured first.
+        let number = f.sh.measure(&percent(v), 13.0, 600, None).0.max(f.sh.measure("88%", 13.0, 600, None).0).ceil() + 1.0;
+        let r = rect(f.x - 5.0, 4.0, 36.0 + number + extra + 10.0, f.h - 8.0);
+        if let Some(ui) = &mut f.ui {
+            let spot = ui.spot(r, tr(name), 16.0, Act::Toggle(What::Widget(i)));
+            spot.alt = Act::Open(What::Menu(Menu::Bar));
+            spot.detail = detail(st, i);
+        }
+    };
+    button(f, Island::Memory, "Memory", mem, 0.0);
+    reading(f, mem, g::MEMORY, 14.0, mem_color);
+    f.gap(10.0);
+    button(f, Island::Cpu, "Processor", s.cpu, if st.cfg.bar.small_stats { 0.0 } else { 102.0 });
+    reading(f, s.cpu, g::CPU, 14.0, cpu_color);
+    if !st.cfg.bar.small_stats {
+        f.gap(12.0);
+        f.add(90.0, |ui, r| {
+            for (past, col) in [(&st.mem, mem_color), (&st.cpu, cpu_color)] {
+                let mut h: Vec<f32> = past.iter().copied().collect();
+                // Half a minute: any longer and the line is too fine to read.
+                while h.len() < 15 {
+                    h.insert(0, 0.0);
+                }
+                ui.p.chart(rect(r.x, 9.0, r.w, r.h - 18.0), &h[h.len() - 15..], 1.6, col, true);
+            }
+        });
+    }
 }
 
 pub fn sky_glyph(s: Sky, day: bool) -> &'static str {
@@ -313,32 +362,38 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(6.0);
             return;
         }
+        Island::Cpu if st.cfg.bar.merged() => return,
         _ => {}
     }
     f.gap(10.0);
     match i {
+        Island::Memory if st.cfg.bar.merged() => both(f, st),
         Island::Memory => {
             let s = &st.stats;
             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
             gauge(f, v, g::MEMORY);
             f.gap(8.0);
             f.sized(&percent(v), "88%", 13.0, 600, c.text);
-            f.gap(6.0);
-            f.sized(&bytes(s.mem_used), &bytes(s.mem_total), 12.5, 400, c.dim);
+            if !st.cfg.bar.small_memory {
+                f.gap(6.0);
+                f.sized(&bytes(s.mem_used), &bytes(s.mem_total), 12.5, 400, c.dim);
+            }
         }
         Island::Cpu => {
             let v = st.stats.cpu;
             f.icon(g::CPU, 15.0, c.dim);
             f.gap(7.0);
             f.sized(&percent(v), "88%", 13.0, 600, c.text);
-            f.gap(8.0);
-            f.add(52.0, |ui, r| {
-                let mut h: Vec<f32> = st.cpu.iter().copied().collect();
-                while h.len() < 30 {
-                    h.insert(0, 0.0);
-                }
-                ui.p.chart(rect(r.x, 11.0, r.w, r.h - 22.0), &h[h.len() - 30..], 1.6, load_color(&c, v), true);
-            });
+            if !st.cfg.bar.small_cpu {
+                f.gap(8.0);
+                f.add(52.0, |ui, r| {
+                    let mut h: Vec<f32> = st.cpu.iter().copied().collect();
+                    while h.len() < 30 {
+                        h.insert(0, 0.0);
+                    }
+                    ui.p.chart(rect(r.x, 11.0, r.w, r.h - 22.0), &h[h.len() - 30..], 1.6, load_color(&c, v), true);
+                });
+            }
         }
         Island::Disk => {
             let d = st.stats.disks.first().cloned().unwrap_or_default();
@@ -610,7 +665,13 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(14.0);
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            f.gap(8.0);
+            f.add(30.0, |ui, r| {
+                let r = r.center(30.0, 30.0);
+                ui.p.skip(r.cx(), r.cy(), c.text);
+                ui.spot(r, tr("Next"), r.h / 2.0, Act::Media(smooth_platform::media::Cmd::Next));
+            });
+            f.gap(10.0);
         }
         Pill::Timer => {
             let Some(t) = &st.timer else { return };

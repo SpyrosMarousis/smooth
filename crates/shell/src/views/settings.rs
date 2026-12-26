@@ -253,11 +253,24 @@ fn rows(l: &mut List, p: Page) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
+            if cfg.bar.order.contains(&Island::Memory) && cfg.bar.order.contains(&Island::Cpu) {
+                l.toggle(tr("Combine memory and processor"), tr("One island with one graph for both"), cfg.bar.merge_stats, |c| c.bar.merge_stats ^= true);
+            }
+            if cfg.bar.merged() {
+                l.toggle(tr("Small combined island"), tr("Without the graph"), cfg.bar.small_stats, |c| c.bar.small_stats ^= true);
+            }
+            if cfg.bar.order.contains(&Island::Memory) && !cfg.bar.merged() {
+                l.toggle(tr("Small memory island"), tr("Only the icon and the percentage"), cfg.bar.small_memory, |c| c.bar.small_memory ^= true);
+            }
+            if cfg.bar.order.contains(&Island::Cpu) && !cfg.bar.merged() {
+                l.toggle(tr("Small processor island"), tr("Without the graph"), cfg.bar.small_cpu, |c| c.bar.small_cpu ^= true);
+            }
             if cfg.bar.order.contains(&Island::Disk) {
                 l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
             }
             l.section(tr("Apps"));
             l.toggle(tr("Middle-click to close an app"), tr("Closes all its windows instead of opening a new one"), cfg.bar.middle_click_closes, |c| c.bar.middle_click_closes ^= true);
+            l.toggle(tr("Choose which window to open"), tr("A click on an app with several windows shows them all"), cfg.bar.click_shows_windows, |c| c.bar.click_shows_windows ^= true);
             if let Some(q) = l.row(tr("App icon size"), "", 250.0) {
                 let size = cfg.bar.icon_size;
                 let slider = rect(q.right() - 198.0, q.cy() - 14.0, 132.0, 28.0);

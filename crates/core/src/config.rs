@@ -185,8 +185,18 @@ pub struct Bar {
     pub icon_size: f32,
     pub magnify: bool,
     pub middle_click_closes: bool,
+    /// A click on an app with several windows shows them to choose from, instead of going through them.
+    pub click_shows_windows: bool,
     pub labels: bool,
     pub disk: DiskShows,
+    /// The memory island without the amount in use.
+    pub small_memory: bool,
+    /// The processor island without its graph.
+    pub small_cpu: bool,
+    /// Memory and processor in one island, with one graph for both.
+    pub merge_stats: bool,
+    /// That island without its graph.
+    pub small_stats: bool,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
     pub pins: Option<Vec<String>>,
     pub hidden_apps: Vec<String>,
@@ -213,6 +223,11 @@ impl Bar {
 impl Bar {
     pub const ICON_SIZE_MIN: f32 = 16.0;
     pub const ICON_SIZE_MAX: f32 = 32.0;
+
+    /// Whether memory and processor share an island: asked for, and both are on the bar.
+    pub fn merged(&self) -> bool {
+        self.merge_stats && self.order.contains(&Island::Memory) && self.order.contains(&Island::Cpu)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -336,8 +351,13 @@ impl Default for Bar {
             icon_size: 26.0,
             magnify: true,
             middle_click_closes: false,
+            click_shows_windows: true,
             labels: true,
             disk: DiskShows::Free,
+            small_memory: false,
+            small_cpu: false,
+            merge_stats: false,
+            small_stats: false,
             pins: None,
             hidden_apps: vec![],
             icons: BTreeMap::new(),
