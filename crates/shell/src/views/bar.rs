@@ -664,7 +664,20 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(14.0);
-            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+            // The wave is a button: it shows what a click does when pointed at, and stays one while paused.
+            f.add(26.0, |ui, r| {
+                let q = r.center(30.0, 30.0);
+                let pointed = st.wave_pointed == Some(ui.ctx.monitor);
+                if !t.playing {
+                    ui.p.play(q.cx(), q.cy(), c.text);
+                } else if pointed {
+                    ui.p.pause(q.cx(), q.cy(), c.text);
+                } else {
+                    ui.out.wave = Some((r.center(26.0, 20.0), music_color(st)));
+                }
+                let label = if t.playing { tr("Pause") } else { tr("Play") };
+                ui.spot(q, label, q.h / 2.0, Act::Media(smooth_platform::media::Cmd::Toggle));
+            });
             f.gap(8.0);
             f.add(30.0, |ui, r| {
                 let r = r.center(30.0, 30.0);
