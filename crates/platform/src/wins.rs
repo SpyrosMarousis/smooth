@@ -13,6 +13,7 @@ use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::EnhancedStorage::*;
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Accessibility::*;
@@ -298,6 +299,15 @@ pub fn minimize(h: isize) {
             let _ = PostMessageW(Some(hwnd(h)), WM_SYSCOMMAND, WPARAM(SC_MINIMIZE as usize), LPARAM(0));
         }
     }
+}
+/// Minimise everything, or bring it back: what the corner of the taskbar does.
+pub fn toggle_desktop() {
+    // Explorer does the work, and the bar never waits for it.
+    crate::util::thread("desktop", || unsafe {
+        if let Ok(shell) = CoCreateInstance::<_, IShellDispatch4>(&Shell, None, CLSCTX_INPROC_SERVER) {
+            let _ = shell.ToggleDesktop();
+        }
+    });
 }
 pub fn close(h: isize) {
     unsafe {

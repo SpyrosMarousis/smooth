@@ -271,6 +271,22 @@ pub fn pair(x: i32, y: i32, w: i32, h: i32) -> Result<(isize, isize)> {
         Ok((id(show), id(input)))
     }
 }
+/// A button nobody sees, in the bottom right corner of a screen, as the taskbar of Windows has one.
+pub fn corner(right: i32, bottom: i32, scale: f32) -> Result<isize> {
+    let (w, h) = ((8.0 * scale).round() as i32, (40.0 * scale).round() as i32);
+    unsafe {
+        let hi = GetModuleHandleW(None)?;
+        let style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED;
+        let c = CreateWindowExW(style, CLASS, w!(""), WS_POPUP, right - w, bottom - h, w, h, None, None, Some(hi.into()), None)?;
+        // With no opacity at all the clicks would go through; with the least there is, it still takes them.
+        let _ = SetLayeredWindowAttributes(c, COLORREF(0), 1, LWA_ALPHA);
+        let on = BOOL(1);
+        // It stays when the desktop is shown, to bring the windows back.
+        let _ = windows::Win32::Graphics::Dwm::DwmSetWindowAttribute(c, windows::Win32::Graphics::Dwm::DWMWA_EXCLUDED_FROM_PEEK, &on as *const _ as _, 4);
+        visible(id(c), true);
+        Ok(id(c))
+    }
+}
 /// Let the window take clicks in these rounded boxes (`left, top, right, bottom, radius`) only.
 pub fn region(input: isize, boxes: &[(i32, i32, i32, i32, i32)]) {
     unsafe {
