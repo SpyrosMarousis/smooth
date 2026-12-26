@@ -217,11 +217,11 @@ fn both(f: &mut Flow, st: &State) {
     button(f, Island::Memory, "Memory", mem, 0.0);
     reading(f, mem, g::MEMORY, 14.0, mem_color);
     f.gap(10.0);
-    button(f, Island::Cpu, "Processor", s.cpu, if st.cfg.bar.small_stats { 0.0 } else { 132.0 });
+    button(f, Island::Cpu, "Processor", s.cpu, if st.cfg.bar.small_stats { 0.0 } else { 102.0 });
     reading(f, s.cpu, g::CPU, 14.0, cpu_color);
     if !st.cfg.bar.small_stats {
         f.gap(12.0);
-        f.add(120.0, |ui, r| {
+        f.add(90.0, |ui, r| {
             for (past, col) in [(&st.mem, mem_color), (&st.cpu, cpu_color)] {
                 let mut h: Vec<f32> = past.iter().copied().collect();
                 // Half a minute: any longer and the line is too fine to read.
