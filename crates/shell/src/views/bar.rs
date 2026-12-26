@@ -610,7 +610,11 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(14.0);
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            f.gap(8.0);
+            f.add(30.0, |ui, r| {
+                ui.icon_button(r.center(30.0, 30.0), g::NEXT, tr("Next"), Act::Media(smooth_platform::media::Cmd::Next));
+            });
+            f.gap(10.0);
         }
         Pill::Timer => {
             let Some(t) = &st.timer else { return };
