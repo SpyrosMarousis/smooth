@@ -189,6 +189,10 @@ pub struct Bar {
     pub click_shows_windows: bool,
     pub labels: bool,
     pub disk: DiskShows,
+    /// The memory island without the amount in use.
+    pub small_memory: bool,
+    /// The processor island without its graph.
+    pub small_cpu: bool,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
     pub pins: Option<Vec<String>>,
     pub hidden_apps: Vec<String>,
@@ -341,6 +345,8 @@ impl Default for Bar {
             click_shows_windows: true,
             labels: true,
             disk: DiskShows::Free,
+            small_memory: false,
+            small_cpu: false,
             pins: None,
             hidden_apps: vec![],
             icons: BTreeMap::new(),

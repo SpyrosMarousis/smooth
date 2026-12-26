@@ -253,6 +253,12 @@ fn rows(l: &mut List, p: Page) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
+            if cfg.bar.order.contains(&Island::Memory) {
+                l.toggle(tr("Small memory island"), tr("Only the icon and the percentage"), cfg.bar.small_memory, |c| c.bar.small_memory ^= true);
+            }
+            if cfg.bar.order.contains(&Island::Cpu) {
+                l.toggle(tr("Small processor island"), tr("Without the graph"), cfg.bar.small_cpu, |c| c.bar.small_cpu ^= true);
+            }
             if cfg.bar.order.contains(&Island::Disk) {
                 l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
             }
