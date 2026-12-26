@@ -250,6 +250,23 @@ impl<'a> Painter<'a> {
             unsafe { self.dc.FillEllipse(&D2D1_ELLIPSE { point: v2(x, y), radiusX: radius, radiusY: radius }, &b) }
         }
     }
+    /// Skip to the next: a solid triangle and a bar, both with soft corners, around `x`, `y`.
+    pub fn skip(&self, x: f32, y: f32, col: Color) {
+        let g = self.path(|s| unsafe {
+            s.BeginFigure(v2(x - 4.5, y - 4.5), D2D1_FIGURE_BEGIN_FILLED);
+            s.AddLine(v2(x + 2.5, y));
+            s.AddLine(v2(x - 4.5, y + 4.5));
+            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+        if let (Some(g), Some(b)) = (g, self.brush(col)) {
+            unsafe {
+                self.dc.FillGeometry(&g, &b, None);
+                // The wide line with round joins is what rounds the corners.
+                self.dc.DrawGeometry(&g, &b, 2.5, &self.gfx.shared.round);
+            }
+        }
+        self.fill(rect(x + 3.5, y - 6.0, 2.5, 12.0), 1.25, col);
+    }
     fn path(&self, build: impl FnOnce(&ID2D1GeometrySink)) -> Option<ID2D1PathGeometry1> {
         unsafe {
             let g = self.gfx.factory.CreatePathGeometry().ok()?;

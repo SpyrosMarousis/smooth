@@ -613,7 +613,7 @@ fn pill(f: &mut Flow, st: &State) {
             f.gap(8.0);
             f.add(30.0, |ui, r| {
                 let r = r.center(30.0, 30.0);
-                ui.p.icon(g::NEXT, r, 16.0, c.text);
+                ui.p.skip(r.cx(), r.cy(), c.text);
                 ui.spot(r, tr("Next"), r.h / 2.0, Act::Media(smooth_platform::media::Cmd::Next));
             });
             f.gap(10.0);
