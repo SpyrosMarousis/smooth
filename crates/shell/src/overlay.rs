@@ -701,6 +701,7 @@ impl Overlay {
             self.hide_at = Some(Instant::now() + time + Duration::from_millis(60));
             if !self.kept_off {
                 win::raise(self.input);
+                self.raise_corner();
             }
         } else if was == Side::Gone {
             self.wake();
@@ -712,6 +713,7 @@ impl Overlay {
         win::visible(self.show, true);
         win::raise(self.show);
         win::raise(self.input);
+        self.raise_corner();
     }
     /// Leave the edge to what is full screen: neither the pointer nor clicks end up with us there.
     pub fn keep_off(&mut self, st: &State, on: bool) {
@@ -858,14 +860,18 @@ impl Overlay {
         next
     }
     pub fn raise(&self) {
-        if !self.kept_off {
-            win::raise(self.corner);
-        }
         if self.side != Side::Gone {
             win::raise(self.show);
             win::raise(self.input);
         } else if !self.kept_off {
             win::raise(self.input);
+        }
+        self.raise_corner();
+    }
+    /// The last to be raised, so that no window of the bar lies over it.
+    fn raise_corner(&self) {
+        if !self.kept_off {
+            win::raise(self.corner);
         }
     }
 }
