@@ -677,10 +677,11 @@ impl Overlay {
                 // The furthest go first, the last one is where the pointer was.
                 let after = motion.wave((last - f) * 0.4);
                 longest = longest.max(after);
-                c.leave(Away { x: pull * 0.6, y: dy, scale: 0.72 }, motion.sink(), after, motion.popover())
+                c.leave(Away { x: pull * 0.6, y: dy, scale: 0.72 }, motion.sink(), after, motion.popover(), motion.popover())
             };
         }
-        longest + motion.popover()
+        // Held in sight, then faded.
+        longest + motion.popover() * 2
     }
 
     /// Step aside, or come back. `from`: where along the bar the pointer is, if it is on this screen.

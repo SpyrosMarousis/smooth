@@ -50,13 +50,13 @@ impl Carrier {
         scale(&self.visual, start(from.scale), 1.0, on, after)?;
         fade(&self.visual, start(0.0), 1.0, time, after)
     }
-    /// Go there and disappear.
-    pub fn leave(&self, to: Away, on: Option<Spring>, after: Duration, time: Duration) -> Result<()> {
-        self.gone.set(Some(Instant::now() + after + time));
+    /// Go there and disappear. It stays in full sight for `hold`, so the way there can be seen.
+    pub fn leave(&self, to: Away, on: Option<Spring>, after: Duration, hold: Duration, time: Duration) -> Result<()> {
+        self.gone.set(Some(Instant::now() + after + hold + time));
         go(&self.visual, h!("Offset.X"), None, to.x, on, after)?;
         go(&self.visual, h!("Offset.Y"), None, to.y, on, after)?;
         scale(&self.visual, None, to.scale, on, after)?;
-        fade(&self.visual, None, 0.0, time, after)
+        fade(&self.visual, None, 0.0, time, after + hold)
     }
 }
 
