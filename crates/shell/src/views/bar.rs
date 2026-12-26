@@ -224,10 +224,11 @@ fn both(f: &mut Flow, st: &State) {
         f.add(120.0, |ui, r| {
             for (past, col) in [(&st.mem, mem_color), (&st.cpu, cpu_color)] {
                 let mut h: Vec<f32> = past.iter().copied().collect();
-                while h.len() < 30 {
+                // Half a minute: any longer and the line is too fine to read.
+                while h.len() < 15 {
                     h.insert(0, 0.0);
                 }
-                ui.p.chart(rect(r.x, 9.0, r.w, r.h - 18.0), &h[h.len() - 30..], 1.6, col, true);
+                ui.p.chart(rect(r.x, 9.0, r.w, r.h - 18.0), &h[h.len() - 15..], 1.6, col, true);
             }
         });
     }
