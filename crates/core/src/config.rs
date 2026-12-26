@@ -185,6 +185,8 @@ pub struct Bar {
     pub icon_size: f32,
     pub magnify: bool,
     pub middle_click_closes: bool,
+    /// A click on an app with several windows shows them to choose from, instead of going through them.
+    pub click_shows_windows: bool,
     pub labels: bool,
     pub disk: DiskShows,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
@@ -336,6 +338,7 @@ impl Default for Bar {
             icon_size: 26.0,
             magnify: true,
             middle_click_closes: false,
+            click_shows_windows: true,
             labels: true,
             disk: DiskShows::Free,
             pins: None,
