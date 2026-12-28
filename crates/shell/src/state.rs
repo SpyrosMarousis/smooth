@@ -246,6 +246,8 @@ pub enum Act {
     Claude(Claude),
     /// Ask for a new version now.
     LookForUpdate,
+    /// Read the AI limits again now.
+    RefreshLimits,
     Update,
     ColorPicker,
     Quit,

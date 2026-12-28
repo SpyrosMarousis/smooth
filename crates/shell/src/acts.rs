@@ -431,6 +431,11 @@ impl App {
                 self.dirty |= topic::VIEW | topic::LIMITS;
             }
             Act::LookForUpdate => self.look_for_update(),
+            Act::RefreshLimits => {
+                // Addresses of one's own are otherwise asked only every few minutes.
+                jobs::forget_fetched();
+                self.after(Tick::Limits, 0);
+            }
             Act::Update => {
                 if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {
                     self.st.update.stage = Stage::Fetching(0.0);
