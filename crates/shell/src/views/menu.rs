@@ -69,6 +69,13 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
         Menu::StartApp(id) => {
             let [run, pins, gone] = search::with_app(st, id);
             let mut v = vec![i(g::WINDOW, tr("Open"), Act::Launch(id.clone()))];
+            let inside = st.start_folder.as_deref().is_some_and(|k| {
+                let bar = &st.cfg.bar;
+                [&bar.start_folders, &bar.app_folders].into_iter().any(|f| smooth_core::folders::find(f, k).is_some_and(|f| f.apps.contains(id)))
+            });
+            if inside {
+                v.push(i(g::BACK, tr("Remove from folder"), Act::TakeOut(id.clone())));
+            }
             v.extend(run.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
             v.push(None);
             v.extend(pins.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
@@ -77,6 +84,9 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 v.extend(gone.into_iter().map(|(glyph, label, act)| bad(glyph, label, act)));
             }
             v
+        }
+        Menu::Folder(key) => {
+            vec![i(g::FOLDER, tr("Open"), Act::Folder(key.clone())), i(g::CLOSE, tr("Remove folder"), Act::Ungroup(key.clone()))]
         }
         Menu::Uninstall(id) => {
             // The question comes first, right under the pointer, so a second click hits nothing.

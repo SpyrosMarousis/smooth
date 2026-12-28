@@ -28,6 +28,8 @@ pub struct App {
     /// The folder of a package or a game.
     pub place: String,
     pub remove: Remove,
+    /// The folder of the Start menu its shortcut is in; empty if in none.
+    pub group: String,
 }
 
 fn prop(i: &IShellItem2, k: &PROPERTYKEY) -> String {
@@ -91,6 +93,10 @@ pub fn installed() -> Vec<App> {
         let t = a.target.to_lowercase();
         !(t.starts_with("http") || a.id.starts_with("http") || [".url", ".chm", ".txt", ".pdf", ".html", ".htm", ".rtf"].iter().any(|e| t.ends_with(e)))
     });
+    let groups = groups();
+    for a in &mut v {
+        a.group = groups.get(&a.name.to_lowercase()).cloned().unwrap_or_default();
+    }
     let entries = Entries::new(entries());
     let windows = std::env::var("SystemRoot").unwrap_or_default().to_lowercase() + "\\";
     for a in v.iter_mut().filter(|a| !a.id.contains('!')) {
@@ -104,6 +110,33 @@ pub fn installed() -> Vec<App> {
         };
     }
     v
+}
+/// Which folder of the Start menu each shortcut is in, by its name in small letters.
+fn groups() -> std::collections::HashMap<String, String> {
+    fn walk(dir: &std::path::Path, group: &str, depth: u32, out: &mut std::collections::HashMap<String, String>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                // What starts with Windows is not there to be opened.
+                if depth < 3 && !name.eq_ignore_ascii_case("Startup") {
+                    // Only the outermost folder counts.
+                    walk(&path, if group.is_empty() { &name } else { group }, depth + 1, out);
+                }
+            } else if !group.is_empty() && path.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk")) {
+                if let Some(stem) = path.file_stem() {
+                    out.insert(stem.to_string_lossy().to_lowercase(), group.to_string());
+                }
+            }
+        }
+    }
+    let mut out = std::collections::HashMap::new();
+    for id in [&FOLDERID_StartMenu, &FOLDERID_CommonStartMenu] {
+        if let Some(dir) = known_dir(id) {
+            walk(&dir.join("Programs"), "", 0, &mut out);
+        }
+    }
+    out
 }
 fn removable(full: String) -> Remove {
     // Windows says no to these, although they come from the Store.

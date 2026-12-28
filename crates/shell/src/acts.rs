@@ -6,6 +6,7 @@ use crate::state::*;
 use crate::surface::{Poke, STEP};
 use crate::views::topic;
 use smooth_core::edit::TextBox;
+use smooth_core::folders;
 use smooth_core::i18n::tr;
 use smooth_core::removal::Remove;
 use smooth_core::stash::StashKind;
@@ -85,11 +86,38 @@ impl App {
             }
             Act::StartPin(id, on) => {
                 let mut v = crate::views::start::pinned(&self.st);
-                v.retain(|p| *p != id);
+                let mut f = self.st.cfg.bar.start_folders.clone();
                 if on {
-                    v.push(id);
+                    if !crate::views::start::is_pinned(&self.st, &id) {
+                        v.push(id);
+                    }
+                } else {
+                    folders::take_out_in(&mut v, &mut f, &id);
+                    v.retain(|p| *p != id);
                 }
-                self.set(|c| c.bar.start_pins = Some(v));
+                self.set(|c| (c.bar.start_pins, c.bar.start_folders) = (Some(v), f));
+            }
+            Act::Folder(key) => self.enter_folder(Some(key)),
+            Act::FolderClose => self.enter_folder(None),
+            Act::Ungroup(key) => {
+                let mut v = crate::views::start::pinned(&self.st);
+                let (mut f, mut apps) = (self.st.cfg.bar.start_folders.clone(), self.st.cfg.bar.app_folders.clone());
+                folders::dissolve_in(&mut v, &mut f, &key);
+                apps.retain(|x| x.key() != key);
+                self.set(|c| (c.bar.start_pins, c.bar.start_folders, c.bar.app_folders) = (Some(v), f, apps));
+                self.enter_folder(None);
+            }
+            Act::TakeOut(id) => {
+                let Some(key) = self.st.start_folder.clone() else { return };
+                let mut v = crate::views::start::pinned(&self.st);
+                let (mut f, mut apps) = (self.st.cfg.bar.start_folders.clone(), self.st.cfg.bar.app_folders.clone());
+                if folders::find(&f, &key).is_some() {
+                    folders::take_out_in(&mut v, &mut f, &id);
+                } else {
+                    folders::take_out(&mut apps, &id);
+                }
+                self.set(|c| (c.bar.start_pins, c.bar.start_folders, c.bar.app_folders) = (Some(v), f, apps));
+                self.dirty |= topic::VIEW;
             }
             Act::Uninstall(id) => {
                 self.expect();
@@ -537,6 +565,8 @@ impl App {
         };
         match f {
             Field::Search | Field::Filter | Field::Clips => {}
+            // Leaving the field keeps the name.
+            Field::Folder => self.set_field(Some(Field::Search)),
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 // On another day's page a day has to be named only to mean a different one.
@@ -615,11 +645,35 @@ impl App {
         }
     }
     /// Fields that hold a setting take effect when they are left.
+    /// Show a folder of Start, or all of Start again.
+    pub fn enter_folder(&mut self, key: Option<String>) {
+        // A name being typed belongs to the folder that is open now.
+        self.set_field(Some(Field::Search));
+        let (pins, apps) = (&self.st.cfg.bar.start_folders, &self.st.cfg.bar.app_folders);
+        let name = key.as_deref().and_then(|k| folders::find(pins, k).or_else(|| folders::find(apps, k))).map(|f| f.name.clone());
+        if let Some(name) = name {
+            self.st.drafts.insert(Field::Folder, TextBox::new(&name));
+        }
+        self.st.start_folder = key;
+        self.focus = None;
+        self.dirty |= topic::VIEW;
+    }
+
     pub fn commit_field(&mut self) {
         let Some(f) = self.st.field else { return };
         let t = self.st.draft(f).trim().to_string();
         match f {
             Field::Name => self.set(|c| c.general.name = t),
+            // A folder is never left without a name.
+            Field::Folder if !t.is_empty() => {
+                if let Some(key) = self.st.start_folder.clone() {
+                    self.set(|c| {
+                        for f in c.bar.start_folders.iter_mut().chain(&mut c.bar.app_folders).filter(|f| f.key() == key) {
+                            f.name = t.clone();
+                        }
+                    })
+                }
+            }
             Field::Font => self.set(|c| c.look.font = t),
             Field::Github => {
                 // A pasted address of the profile is fine too.

@@ -1,6 +1,7 @@
 //! Settings. One TOML file; anything missing or wrong falls back to its default.
 use crate::color::Color;
 use crate::feeds::Town;
+use crate::folders::Folder;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -16,6 +17,10 @@ macro_rules! choice {
 }
 
 choice!(Edge { Bottom, Top });
+choice!(
+    /// How the apps below the pins in Start are put into folders.
+    Grouping { Automatic, Manual, Off }
+);
 choice!(
     /// Which open apps the bar of a screen shows, when there is one on every screen. `MainAndOwn`: all of them on the
     /// main one, elsewhere those with a window there. `Own`: on each those with a window there; pins stay on the main one.
@@ -218,6 +223,10 @@ pub struct Bar {
     pub start_pins: Option<Vec<String>>,
     /// Persistent notification icon identities, in the order they were pinned.
     pub tray_pins: Vec<String>,
+    /// Folders among the pins of Start.
+    pub start_folders: Vec<Folder>,
+    /// Folders the user made among all apps.
+    pub app_folders: Vec<Folder>,
 }
 
 impl Bar {
@@ -271,6 +280,7 @@ pub struct SearchCfg {
     pub recent: bool,
     /// Every app below the pins in Start; without it the search still finds them.
     pub all_apps: bool,
+    pub grouping: Grouping,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -381,6 +391,8 @@ impl Default for Bar {
             icons: BTreeMap::new(),
             start_pins: None,
             tray_pins: vec![],
+            start_folders: vec![],
+            app_folders: vec![],
         }
     }
 }
@@ -396,7 +408,7 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true }
+        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, grouping: Grouping::Automatic }
     }
 }
 impl Default for Alerts {
