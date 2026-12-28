@@ -61,6 +61,8 @@ pub enum Quick {
 pub enum Menu {
     App(String),
     StartApp(String),
+    /// A folder of the user's in Start.
+    Folder(String),
     /// Asks first: many uninstallers do not.
     Uninstall(String),
     File(String),
@@ -116,6 +118,15 @@ pub enum Field {
     Filter,
     /// The search in what was copied.
     Clips,
+    /// The name of the open folder of Start.
+    Folder,
+}
+
+/// Where something dragged in Start would land: on a tile, into it or in its place.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Landed {
+    pub target: String,
+    pub into: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -163,6 +174,13 @@ pub enum Act {
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
+    /// Look into a folder of Start.
+    Folder(String),
+    FolderClose,
+    /// Remove a folder; its apps stay.
+    Ungroup(String),
+    /// Take an app out of its folder.
+    TakeOut(String),
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -228,6 +246,8 @@ pub enum Act {
     Claude(Claude),
     /// Ask for a new version now.
     LookForUpdate,
+    /// Read the AI limits again now.
+    RefreshLimits,
     Update,
     ColorPicker,
     Quit,
@@ -347,6 +367,10 @@ pub enum Pill {
 
 pub struct State {
     pub cfg: Config,
+    /// The folder that is open in Start.
+    pub start_folder: Option<String>,
+    /// What is being dragged in Start, and where it would go.
+    pub start_drag: Option<(String, Option<Landed>)>,
     pub look: os::util::SystemLook,
     pub pal: Palette,
     /// Taken from the wallpaper.
@@ -508,6 +532,8 @@ impl State {
             day: Date::of(now),
             month: false,
             drafts: Default::default(),
+            start_folder: None,
+            start_drag: None,
             field: None,
             results: vec![],
             clips: vec![],

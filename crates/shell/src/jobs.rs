@@ -452,10 +452,15 @@ pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
         }
     });
 }
+/// Pages asked for a short while ago, with what they said.
+static FETCHED: Mutex<Vec<(String, Instant, String)>> = Mutex::new(vec![]);
+/// Ask them again the next time.
+pub fn forget_fetched() {
+    FETCHED.lock().unwrap().clear();
+}
 /// A page, asked for at most every five minutes.
 fn fetched(url: &str) -> String {
-    static KEPT: Mutex<Vec<(String, Instant, String)>> = Mutex::new(vec![]);
-    let mut kept = KEPT.lock().unwrap();
+    let mut kept = FETCHED.lock().unwrap();
     if let Some(k) = kept.iter().find(|k| k.0 == url && k.1.elapsed().as_secs() < 290) {
         return k.2.clone();
     }

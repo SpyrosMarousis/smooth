@@ -10,6 +10,7 @@ use crate::views::topic;
 use crate::win::{self, Button, Ev};
 use smooth_core::config::{Bar, Island};
 use smooth_core::edit::{Move, TextBox};
+use smooth_core::folders;
 use smooth_core::i18n::tr;
 use smooth_core::layout::{drop_index, move_item};
 use smooth_core::{rect, Rect};
@@ -39,6 +40,8 @@ pub enum Grab {
     /// An app being moved along the bar.
     App(String, isize),
     Island(Island),
+    /// Something being moved about in Start.
+    Tile(String),
     /// A window hanging on the pointer by its picture.
     Window,
 }
@@ -132,6 +135,15 @@ impl App {
                     return;
                 }
                 match (slot, drag.clone()) {
+                    (slot, Some(key)) if far > APP_DRAG && (key.starts_with("pin:") || key.starts_with("app:")) && !key.ends_with(':') => {
+                        let (slot, place) = (*slot, *place);
+                        self.hide_tip();
+                        self.squeeze(n, slot, false);
+                        self.feel(n, slot, place, None);
+                        self.st.start_drag = Some((key.clone(), None));
+                        self.grab = Grab::Tile(key);
+                        self.dirty |= topic::VIEW;
+                    }
                     (Slot::Bar(Island::Apps), Some(key)) if far > APP_DRAG => {
                         let place = *place;
                         self.hide_tip();
@@ -178,6 +190,10 @@ impl App {
                 self.drag_island(n, i, x);
             }
             Grab::Window => {}
+            Grab::Tile(key) => {
+                let key = key.clone();
+                self.drag_tile(n, &key, x, y);
+            }
         }
     }
 
@@ -487,6 +503,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Window => self.drop_window(),
+            Grab::Tile(key) => self.drop_tile(&key),
             _ => {}
         }
         // What was pressed may have taken the bar off this screen.
@@ -519,6 +536,10 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Text(..) => {}
+            Grab::Tile(..) => {
+                self.st.start_drag = None;
+                self.dirty |= topic::VIEW;
+            }
         }
     }
 
@@ -595,6 +616,54 @@ impl App {
         if pins != self.st.pins() {
             self.set(|c| c.bar.pins = Some(pins));
         }
+    }
+    /// Mark where what is dragged in Start would go.
+    fn drag_tile(&mut self, n: usize, key: &str, x: f32, y: f32) {
+        let Some((list, id)) = key.split_once(':') else { return };
+        let under = self.screens[n].hit(&self.st, x, y).and_then(|(slot, place)| self.screens[n].spot(slot, place?));
+        let to = under.and_then(|(spot, r)| {
+            let (other, target) = spot.drag.as_deref()?.split_once(':')?;
+            if other != list || target == id {
+                return None;
+            }
+            // The middle of a tile takes it in, the sides move it. All apps keep their alphabet.
+            let middle = (x - r.cx()).abs() < r.w * 0.3;
+            let into = self.st.start_folder.is_none() && !folders::is_folder(id) && !target.is_empty() && (list == "app" || middle);
+            // The arrow of a folder takes anything out; in all apps there is no order to change.
+            let order = list == "pin" || target.is_empty();
+            (into || order).then(|| Landed { target: target.into(), into })
+        });
+        if let Some(d) = &mut self.st.start_drag {
+            if d.1 != to {
+                d.1 = to;
+                self.dirty |= topic::VIEW;
+            }
+        }
+    }
+    fn drop_tile(&mut self, key: &str) {
+        let to = self.st.start_drag.take().and_then(|d| d.1);
+        self.dirty |= topic::VIEW;
+        let (Some(to), Some((list, id))) = (to, key.split_once(':')) else { return };
+        if to.target.is_empty() {
+            return self.act(Act::TakeOut(id.into()), self.keyboard());
+        }
+        let mut pins = crate::views::start::pinned(&self.st);
+        let (mut mine, mut apps) = (self.st.cfg.bar.start_folders.clone(), self.st.cfg.bar.app_folders.clone());
+        let new = folders::next_id(&mine, &apps);
+        match (list, self.st.start_folder.as_deref()) {
+            // Inside a folder only the order changes.
+            (_, Some(open)) => {
+                if let Some(f) = mine.iter_mut().chain(&mut apps).find(|f| f.key() == open) {
+                    folders::reorder(&mut f.apps, id, &to.target);
+                }
+            }
+            ("pin", None) if to.into => folders::combine_in(&mut pins, &mut mine, new, tr("New folder"), id, &to.target),
+            ("pin", None) => folders::reorder(&mut pins, id, &to.target),
+            (_, None) => {
+                folders::combine(&mut apps, new, tr("New folder"), id, &to.target);
+            }
+        }
+        self.set(|c| (c.bar.start_pins, c.bar.start_folders, c.bar.app_folders) = (Some(pins), mine, apps));
     }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
         self.shown.held = Some((i, x));
@@ -806,6 +875,7 @@ impl App {
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
             VK_ESCAPE if menu => return self.close_menu(),
+            VK_ESCAPE if !searching && self.panel() == Some(&What::Start) && self.st.start_folder.is_some() => return self.enter_folder(None),
             VK_ESCAPE => {
                 match self.st.field {
                     Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips) => {
