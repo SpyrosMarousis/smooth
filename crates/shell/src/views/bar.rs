@@ -651,9 +651,10 @@ fn both(f: &mut Flow, st: &State) {
         let ring = if form == Meters::Number { 0.0 } else { 36.0 };
         let r = rect(f.x - 5.0, 4.0, ring + number + extra + 10.0, f.h - 8.0);
         if let Some(ui) = &mut f.ui {
+            let says = detail(st, i, ui.ctx.monitor);
             let spot = ui.spot(r, tr(name), 16.0, Act::Toggle(What::Widget(i)));
             spot.alt = Act::Open(What::Menu(Menu::Bar));
-            spot.detail = detail(st, i, ui.ctx.monitor);
+            spot.detail = says;
         }
     };
     button(f, Island::Memory, "Memory", mem, 0.0);
